@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Explain when to keep a recovery file and how to check a redacted copy.
+
 - Bundle the rules, sequence tagger, and cue table in one embedded model file. Thanks @thoriqakbar0.
 
 - Clarify how to redact a file before sharing it and restore private details in an AI reply on the redakt homepage. Thanks @thoriqakbar0.

@@ -4,7 +4,17 @@
 
 # redakt
 
-Redact secrets and personal data in logs, prompts, and other UTF-8 text. Redakt reads from stdin and writes redacted text to stdout. The Rust CLI includes its detectors and processes text on your machine.
+Here’s a log I’d have some difficulty sending you.
+
+```text
+Password: demo-password
+Password: another-example
+Password: demo-password
+```
+
+I’d like to know whether I tried the same password twice. I’d also like to leave the passwords out of the bug report. If I go through the file with a search and replace and put a row of asterisks in place of each password I’ll have defeated the purpose of sending you the log.
+
+What I want in this instance is to be able to recognise the first password on its second appearance. I wrote Redakt, a little command line program in Rust, to do the editing locally. I give it UTF-8 on stdin and get a copy back on stdout. The detectors come with the executable. I use it on prompts as well as logs.
 
 ## Try it
 
@@ -79,7 +89,9 @@ Open the copy locally and check it for missed or unintended redactions before yo
 
 ## Restore private values in a reply
 
-Use plain `redakt` to replace detected values with random placeholders and save an encrypted recovery file. Use one recovery file per conversation so that repeated values keep their placeholders across requests.
+It would be rather nice if, on getting an answer to a letter from somebody I’ve been referring to as `[NAME_1]`, I didn’t have to go through the whole thing putting their name back in.
+
+For this purpose I leave off `--irreversible`. I get a rather less memorable assortment of random placeholders and an encrypted file in which Redakt keeps track of who’s who. I’d use one such file for the whole of a correspondence. That way I can refer to the same person in my next letter and get the same placeholder.
 
 ```sh
 redakt --recovery session.recovery < prompt.txt > masked.txt
@@ -91,15 +103,28 @@ Review `masked.txt` before sending it. Save the reply as `reply.txt`, then resto
 redakt --reverse --recovery session.recovery < reply.txt > restored.txt
 ```
 
-Redakt restores exact placeholders from the selected mapping. Unknown or edited placeholders stay as written.
+If you make so much as a one-character alteration to a placeholder you’ll get it back unaltered by Redakt. The same goes for one it’s never heard of.
 
-Keep `session.recovery` and its separate code file, `session.recovery.code`, private. You need both files to restore the original values. To restore on another machine, transfer the files separately. Pass `--code-file PATH` if the code lives somewhere other than the default path. See [recovery file locations and restoration](docs/behavior/cli/restore.md).
+I keep two private files for this purpose. I can’t put the names back with either of them on its own.
+
+| File | Where I put it |
+| --- | --- |
+| `session.recovery` | The path I gave to `--recovery` |
+| `session.recovery.code` | Beside it by default, or at `--code-file PATH` |
+
+If I have to move them to another machine I send them separately. See [recovery file locations and restoration](docs/behavior/cli/restore.md).
 
 ### Filter model requests and replies
 
-In an application, redact the text before each request, including any history, file text, or tool output that the app resends. Restore the reply only for local use.
+The place I’d look for a leak in a chat client is the second request. I can be scrupulous about taking Sarah’s name out of the first message and then send it off as part of the history the moment I’ve put it back in the reply. I have to go over the history, file contents and tool output afresh on each request. The restored reply is for local use only.
 
-The [OpenAI-compatible Python example](examples/openai_filter.py) reads request JSON from stdin. It masks supported Chat Completions and Responses text fields, sends the request, and writes the restored reply to stdout. It waits for streamed replies to finish before restoring placeholders. Unsupported request shapes fail before the network request.
+Here’s [a Python example](examples/openai_filter.py) for an OpenAI-compatible endpoint.
+
+| Step | Behaviour |
+| --- | --- |
+| Read JSON from stdin | Reject unsupported request shapes before making a network request. |
+| Send the request | Mask supported text fields in Chat Completions and Responses requests. |
+| Write the reply to stdout | Wait for any stream to finish before restoring placeholders. |
 
 ```sh
 python3 examples/openai_filter.py --recovery session.recovery \
