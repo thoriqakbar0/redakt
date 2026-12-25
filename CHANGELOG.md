@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Credit Thoriq Akbar in the website footer, with a link to ta-0.com. Thanks @thoriqakbar0.
+
 - Explain when to keep a recovery file and how to check a redacted copy.
 
 - Bundle the rules, sequence tagger, and cue table in one embedded model file. Thanks @thoriqakbar0.
