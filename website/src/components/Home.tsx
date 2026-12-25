@@ -454,6 +454,7 @@ export default function Home() {
       <footer class="site-footer">
         <div class="section-width footer-content">
           <a href="#top">redakt</a>
+          <p>Made by <a href="https://ta-0.com/">Thoriq Akbar</a></p>
           <nav aria-label="Project">
             <a href="#local-model">Local model</a>
             <a href="#support">Support</a>
