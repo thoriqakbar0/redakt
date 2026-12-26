@@ -4,6 +4,8 @@
 
 # redakt
 
+Redakt is a command-line program that replaces private values in text with labels, on your own machine.
+
 Here’s a log I’d have some difficulty sending you.
 
 ```text
@@ -38,13 +40,11 @@ Password: [SECRET_1]
 
 The first and last passwords are both `[SECRET_1]`, so you can tell they match. Numbering starts over on each run. `[SECRET_1]` in another file can stand for a different password.
 
-`--irreversible` saves no recovery files. Review redacted text before you share it. Redakt can miss private data or mask ordinary words.
+With `--irreversible`, Redakt saves no recovery files, so you cannot restore the values from the output. Redakt can miss private data or redact ordinary words. Review the redacted text before you share it.
 
 ## Install the CLI
 
 The install scripts download a prebuilt archive and verify its SHA-256 checksum.
-
-To install by hand, download the archive for your platform and `SHA256SUMS`. Verify the archive, extract it, and put the executable on your `PATH`. See [GitHub Releases](https://github.com/thoriqakbar0/redakt/releases) and the [release guide](docs/releasing.md#build-the-archives).
 
 ### Linux and macOS
 
@@ -66,6 +66,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 
 The installer uses `%LOCALAPPDATA%\redakt\bin` by default. To install elsewhere, pass `-InstallDir`. Add the install directory to your user `Path`. Open a new terminal and run `redakt --version`.
 
+### Install by hand
+
+1. Download `SHA256SUMS` and the archive for your platform from [GitHub Releases](https://github.com/thoriqakbar0/redakt/releases).
+2. Compare the archive's SHA-256 checksum with its entry in `SHA256SUMS`.
+3. Extract the archive.
+4. Move the executable to a directory on your `PATH`.
+
+The [release guide](docs/releasing.md#build-the-archives) describes how the archives are built.
+
 ### Install with Cargo
 
 Use [Rust and Cargo](https://rustup.rs/) to install redakt from crates.io.
@@ -78,7 +87,7 @@ To install from a local checkout, run `cargo install --path . --locked`.
 
 ## Redact a file for sharing
 
-On Linux or macOS, run these commands to redact a UTF-8 file and print the path to a private copy. Replace `input.txt` with your source file.
+On Linux or macOS, run these commands to redact a UTF-8 file. Replace `input.txt` with the path to your file. The commands save the result in a new file that only your account can read, then print its path.
 
 ```sh
 copy=$(mktemp ./redacted.XXXXXX) &&
@@ -90,64 +99,66 @@ If you use Claude Code or Codex, paste this prompt and supply the file path.
 
 > Run `redakt --irreversible` on the file I specify. Pass the file directly to stdin and save stdout to a new file that only my account can access. Keep the original file intact. Keep both files' contents out of chat, tool output, and external services. Report the new path, or explain the error without quoting either file.
 
-Open the copy locally and check it for missed or unintended redactions before you share it.
+Before you share the copy, open it on your machine. Check for private data that Redakt missed and for ordinary words that it redacted.
 
 ## Restore private values in a reply
 
-It would be rather nice if, on getting an answer to a letter from somebody I’ve been referring to as `[NAME_1]`, I didn’t have to go through the whole thing putting their name back in.
+If you need the private values back in a reply, leave out `--irreversible`. Redakt then replaces each value with a random placeholder and saves the original values in an encrypted recovery file.
 
-For this purpose I leave off `--irreversible`. I get a rather less memorable assortment of random placeholders and an encrypted file in which Redakt keeps track of who’s who. I’d use one such file for the whole of a correspondence. That way I can refer to the same person in my next letter and get the same placeholder.
+1. Redact the prompt.
 
-```sh
-redakt --recovery session.recovery < prompt.txt > masked.txt
-```
+	```sh
+	redakt --recovery session.recovery < prompt.txt > masked.txt
+	```
 
-Review `masked.txt` before sending it. Save the reply as `reply.txt`, then restore it locally.
+2. Review `masked.txt` for private data that Redakt missed.
+3. Send `masked.txt`, then save the reply as `reply.txt`.
+4. Restore the private values on your machine.
 
-```sh
-redakt --reverse --recovery session.recovery < reply.txt > restored.txt
-```
+	```sh
+	redakt --reverse --recovery session.recovery < reply.txt > restored.txt
+	```
 
-If you make so much as a one-character alteration to a placeholder you’ll get it back unaltered by Redakt. The same goes for one it’s never heard of.
+Use the same recovery file for a whole conversation. Redakt then gives a repeated value the same placeholder in every message. Redakt restores only exact placeholders from that recovery file. It leaves an altered or unknown placeholder as it is.
 
-I keep two private files for this purpose. I can’t put the names back with either of them on its own.
+You need both of these files to restore the values. Keep both private.
 
-| File | Where I put it |
+| File | Location |
 | --- | --- |
-| `session.recovery` | The path I gave to `--recovery` |
-| `session.recovery.code` | Beside it by default, or at `--code-file PATH` |
+| `session.recovery` | The path that you pass to `--recovery` |
+| `session.recovery.code` | Next to `session.recovery`, or the path that you pass to `--code-file` |
 
-If I have to move them to another machine I send them separately. See [recovery file locations and restoration](docs/behavior/cli/restore.md).
+If you move the files to another machine, send them separately. See [recovery file locations and restoration](docs/behavior/cli/restore.md).
 
 ### Filter model requests and replies
 
-The place I’d look for a leak in a chat client is the second request. I can be scrupulous about taking Sarah’s name out of the first message and then send it off as part of the history the moment I’ve put it back in the reply. I have to go over the history, file contents and tool output afresh on each request. The restored reply is for local use only.
+A chat client can leak a private value in its second request. After you restore a reply, the conversation history contains the original values again. Redact the history, file contents, and tool output before every request. Keep the restored reply on your machine.
 
-Here’s [a Python example](examples/openai_filter.py) for an OpenAI-compatible endpoint.
+The [Python example](examples/openai_filter.py) does this for one text request to an OpenAI-compatible endpoint.
 
-| Step | Behaviour |
-| --- | --- |
-| Read JSON from stdin | Reject unsupported request shapes before making a network request. |
-| Send the request | Mask supported text fields in Chat Completions and Responses requests. |
-| Write the reply to stdout | Wait for any stream to finish before restoring placeholders. |
+1. It reads a JSON request from stdin. If it does not support the request's structure, it exits before it contacts the endpoint.
+2. It redacts the supported text fields in a Chat Completions or Responses request, then sends the request.
+3. It waits for the full reply, including a streamed reply. It then restores the placeholders and writes the reply to stdout.
+
+If your endpoint requires an API key, set `OPENAI_API_KEY` before you run the example.
 
 ```sh
 python3 examples/openai_filter.py --recovery session.recovery \
 	--url https://api.openai.com/v1/responses --model YOUR_MODEL < request.json
 ```
 
-Set `OPENAI_API_KEY` if your endpoint requires it. Keep both recovery files out of requests.
+Never include either recovery file in a request.
 
 ## Process multiple documents
 
-Use `--jsonl` to process multiple documents with one model load or to get match offsets. Send one JSON object per line with exactly two fields, `id` and `text`. Use IDs that are safe to share because redakt copies them to the output.
+Use `--jsonl` to redact many documents without a model load for each one, or to get the position of each match. Send one JSON object per line with exactly two fields, `id` and `text`. Redakt copies each `id` to the output, so do not put private data in it.
 
 ```sh
 printf '%s\n' '{"id":"one","text":"SSN 123-45-6789"}' \
 	'{"id":"two","text":"a@example.test"}' | redakt --jsonl
 ```
 
-Redakt flushes one response per record with `id`, `redacted`, and `spans`. Span offsets count Unicode code points in the original text from zero, with an exclusive end. Numbered labels start over for each record. JSONL saves no recovery files. See [JSONL input errors and streaming behavior](docs/behavior/cli/jsonl.md).
+Redakt writes one JSON response per record with `id`, `redacted`, and `spans`. Each span gives the `start` and `end` of a match in the original text. Offsets count Unicode code points from zero, and `end` is the position after the last character. Numbered labels start over for each record. `--jsonl` saves no recovery files. See [JSONL input errors and streaming behavior](docs/behavior/cli/jsonl.md).
 
 ## Update redakt
 
