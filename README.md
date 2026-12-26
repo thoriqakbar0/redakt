@@ -21,17 +21,22 @@ What I want in this instance is to be able to recognise the first password on it
 After you [install redakt](#install-the-cli), run this example in a shell on Linux or macOS.
 
 ```sh
-printf '%s\n' 'Sarah called this morning.' \
-	'Email: sarah@example.test' 'Password: demo-password' | redakt --irreversible
+printf '%s\n' 'Sarah called this morning.' 'Email: sarah@example.test' \
+	'Password: demo-password' 'Password: another-example' \
+	'Password: demo-password' | redakt --irreversible
 ```
 
-Redakt replaces the name, email address, and password with numbered labels.
+Redakt replaces the name, email address, and passwords with numbered labels.
 
 ```text
 [NAME_1] called this morning.
 Email: [EMAIL_1]
 Password: [SECRET_1]
+Password: [SECRET_2]
+Password: [SECRET_1]
 ```
+
+The first and last passwords are both `[SECRET_1]`, so you can tell they match. Numbering starts over on each run. `[SECRET_1]` in another file can stand for a different password.
 
 `--irreversible` saves no recovery files. Review redacted text before you share it. Redakt can miss private data or mask ordinary words.
 
